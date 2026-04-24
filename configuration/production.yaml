@@ -1,0 +1,24 @@
+doctype:
+  genesis_path: "./apps"
+
+# Database seeding configuration for production
+seeding:
+  # Higher concurrency for production with larger database pools
+  # Adjust based on your production database pool size
+  max_concurrent_jobs: 3
+
+  # Longer timeout for production with potentially larger datasets
+  operation_timeout: 600
+
+logger:
+  level: "debug"
+  format: "pretty"
+  excluded_targets:
+    - "sqlx"
+    - "tokio"
+    - "tower"
+    - "hyper"
+    - "reqwest"
+    - "aws_sdk_sts"
+    - "aws_sdk_sesv2"
+    - "aws_runtime"

@@ -1,0 +1,3 @@
+doctype:
+  genesis_path: "./apps"
+  fixtures_path: "./fixtures"
