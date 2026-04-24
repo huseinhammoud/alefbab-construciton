@@ -1,0 +1,93 @@
+# Runtime stack — egret binary + Postgres.
+#
+# Pre-req: build the egret binary first so ./dist/egret exists at the repo root:
+#   DOCKER_BUILDKIT=1 docker build -f docker/build22.Dockerfile \
+#       --target export --output type=local,dest=./dist .
+#
+# Env-var source: docker-compose auto-loads `.env` from this compose file's
+# directory (the "project directory"), i.e. ./app-run/.env. That file is a
+# symlink to ../.env so editing the repo-root .env is authoritative.
+# If the symlink gets removed, either recreate it (`ln -s ../.env app-run/.env`)
+# or pass `--env-file ../.env` explicitly.
+#
+# Run:
+#   docker compose -f app-run/docker-compose.yml up --build
+
+services:
+  egret:
+    container_name: egret_app
+    image: alefbab24:latest
+    build:
+      context: .
+      dockerfile: run24.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENVIRONMENT: ${APP_ENVIRONMENT:-local}
+      # Server
+      APP_SERVER__HOST: 0.0.0.0
+      APP_SERVER__PORT: "8080"
+      APP_SERVER__PRIVATE_KEY_PATH: ${APP_SERVER__PRIVATE_KEY_PATH}
+      APP_SERVER__PUBLIC_KEY_PATH: ${APP_SERVER__PUBLIC_KEY_PATH}
+      # Postgres — host is forced to the compose service name; rest from .env
+      APP_POSTGRES__HOST: postgres
+      APP_POSTGRES__PORT: "5432"
+      APP_POSTGRES__USER: ${APP_POSTGRES__USER}
+      APP_POSTGRES__PASSWORD: ${APP_POSTGRES__PASSWORD}
+      APP_POSTGRES__DBNAME: ${APP_POSTGRES__DBNAME}
+      # Cloudflare
+      APP_CLOUDFLARE__BASE_DOMAIN: ${APP_CLOUDFLARE__BASE_DOMAIN}
+      APP_CLOUDFLARE__CONTENT: ${APP_CLOUDFLARE__CONTENT}
+      APP_CLOUDFLARE__ZONE_ID: ${APP_CLOUDFLARE__ZONE_ID}
+      APP_CLOUDFLARE__API_TOKEN: ${APP_CLOUDFLARE__API_TOKEN}
+      # SES / S3
+      APP_SES__REGION: ${APP_SES__REGION}
+      APP_SES__SENDER_EMAIL: ${APP_SES__SENDER_EMAIL}
+      APP_SES__RESET_PASSWORD_URL: ${APP_SES__RESET_PASSWORD_URL}
+      APP_S3__BUCKET: ${APP_S3__BUCKET}
+      # AWS
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+    volumes:
+      - ../secrets:/app/secrets:ro
+      - ../configuration:/app/configuration:ro
+      - ../apps:/app/apps:ro
+      - ../pydomain:/app/pydomain:ro
+    ports:
+      - "8080:8080"
+    networks:
+      - egret_net
+
+  postgres:
+    container_name: egret_postgres
+    image: postgres:16
+    restart: unless-stopped
+    # NOTE: In Local mode, the egret binary calls init_dev_db() which connects
+    # as admin `postgres:welcome` (hardcoded in crates/egret-migrations/src/dev_db.rs)
+    # to provision dev_user/dev_db. The container must therefore be initialized
+    # with that admin role — NOT with the app-user creds from .env.
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: welcome
+      POSTGRES_DB: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - egret_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - egret_net
+
+networks:
+  egret_net:
+    driver: bridge
+
+volumes:
+  egret_pgdata:

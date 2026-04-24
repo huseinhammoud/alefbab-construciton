@@ -51,24 +51,20 @@ WORKDIR /app
 
 # ── Python venv & dependencies ───────────────────────────────────────────────
 # Copied first so dep installs cache independently of the binary.
-COPY apps/egret/requirements.txt apps/egret/requirements.txt
+COPY site/apps/egret/requirements.txt site/apps/egret/requirements.txt
 RUN python3.13 -m venv /app/.venv \
     && /app/.venv/bin/pip install --no-cache-dir --upgrade pip \
-    && /app/.venv/bin/pip install --no-cache-dir -r apps/egret/requirements.txt \
+    && /app/.venv/bin/pip install --no-cache-dir -r site/apps/egret/requirements.txt \
     && /app/.venv/bin/pip install --no-cache-dir --force-reinstall cffi cryptography
 
 # ── App assets (configuration/apps/secrets are mounted via compose) ──────────
 # Provide sensible defaults inside the image; compose volumes override them.
-COPY apps/ /app/apps/
-COPY pydomain/ /app/pydomain/
-COPY configuration/ /app/configuration/
-
+COPY site/ site/
 # ── Install the pre-built egret binary ───────────────────────────────────────
 # Binary must live at the same level as `apps/` so genesis_path resolution
 # (./apps relative to cwd=/app) works.
-COPY dist/egret /app/egret
-RUN chmod +x /app/egret
+COPY dist/egret egret
+RUN chmod +x egret
 
 EXPOSE 8080
-
 ENTRYPOINT ["/app/egret"]

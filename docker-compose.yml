@@ -16,7 +16,7 @@
 services:
   egret:
     container_name: egret_app
-    image: egret:run22
+    image: alefbab:latest
     build:
       context: .
       dockerfile: run22.Dockerfile
